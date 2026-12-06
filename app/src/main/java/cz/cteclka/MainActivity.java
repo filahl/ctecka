@@ -9,7 +9,9 @@ import android.print.PrintManager;
 import android.webkit.JavascriptInterface;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.webkit.ValueCallback;
@@ -41,7 +43,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         wv.setBackgroundColor(night ? Color.BLACK : Color.parseColor("#F6F6F3"));
-        getWindow().getDecorView().setBackgroundColor(night ? Color.BLACK : Color.parseColor("#F6F6F3"));
+        applyBars(night);
         wv.addJavascriptInterface(new Object() {
             @JavascriptInterface
             public void print(final String name) {
@@ -49,6 +51,10 @@ public class MainActivity extends Activity {
                     PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
                     pm.print(name, wv.createPrintDocumentAdapter(name), new PrintAttributes.Builder().build());
                 });
+            }
+            @JavascriptInterface
+            public void setBars(final boolean dark) {
+                runOnUiThread(() -> applyBars(dark));
             }
         }, "Android");
         wv.setWebViewClient(new WebViewClient() {
@@ -85,6 +91,19 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         handle(i);
+    }
+
+    private void applyBars(boolean dark) {
+        int bg = dark ? Color.BLACK : Color.parseColor("#F6F6F3");
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        getWindow().getDecorView().setBackgroundColor(bg);
+        int f = 0;
+        if (!dark) {
+            f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(f);
     }
 
     private void handle(Intent i) {

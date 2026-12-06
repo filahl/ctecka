@@ -130,6 +130,7 @@ document.getElementById('m').onclick=function(){size=Math.max(12,size-1);applySi
 document.getElementById('th').onclick=function(){
   var r=document.documentElement,dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#000';
   r.setAttribute('data-theme',dark?'light':'dark');
+  if(window.Android&&Android.setBars)Android.setBars(!dark);
 };
 edBtn.onclick=function(){setEdit(!editing)};
 document.getElementById('done').onclick=function(){setEdit(false)};
