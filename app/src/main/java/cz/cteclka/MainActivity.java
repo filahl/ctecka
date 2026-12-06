@@ -2,6 +2,11 @@ package cz.cteclka;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
+import android.webkit.JavascriptInterface;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -33,6 +38,19 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(false);
+        s.setDomStorageEnabled(true);
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        wv.setBackgroundColor(night ? Color.BLACK : Color.parseColor("#F6F6F3"));
+        getWindow().getDecorView().setBackgroundColor(night ? Color.BLACK : Color.parseColor("#F6F6F3"));
+        wv.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void print(final String name) {
+                runOnUiThread(() -> {
+                    PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
+                    pm.print(name, wv.createPrintDocumentAdapter(name), new PrintAttributes.Builder().build());
+                });
+            }
+        }, "Android");
         wv.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {

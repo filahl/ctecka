@@ -5,50 +5,145 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Čtečka</title>
 <style>
-:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--bar:#fff;--ac:#2f6fed;--bd:#e2e2dc}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--fg:#e8e8e3;--mut:#9a9a93;--bar:#1f1f1d;--ac:#6b9bff;--bd:#33332f}}
-:root[data-theme="dark"]{--bg:#141413;--fg:#e8e8e3;--mut:#9a9a93;--bar:#1f1f1d;--ac:#6b9bff;--bd:#33332f}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
-header{position:sticky;top:0;background:var(--bar);border-bottom:1px solid var(--bd);display:flex;gap:8px;align-items:center;padding:8px 12px;z-index:5}
-header .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--mut)}
-button,label.b{background:none;border:1px solid var(--bd);color:var(--fg);border-radius:8px;padding:8px 12px;font-size:15px}
-label.b{background:var(--ac);color:#fff;border-color:var(--ac)}
+:root{--bg:#f6f6f3;--surf:#ffffff;--fg:#17171a;--mut:#707078;--bd:#e4e4df;--ac:#3d5afe;--acfg:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--surf:#0c0c0e;--fg:#e9e9ec;--mut:#8a8a93;--bd:#1c1c20;--ac:#8ea2ff;--acfg:#000}}
+:root[data-theme="dark"]{--bg:#000;--surf:#0c0c0e;--fg:#e9e9ec;--mut:#8a8a93;--bd:#1c1c20;--ac:#8ea2ff;--acfg:#000}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:4px;padding:6px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--bd)}
+.title{flex:1;min-width:0;padding:0 8px}
+.title b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;border:0;background:none;color:var(--fg);cursor:pointer;transition:background .15s,opacity .15s}
+.ib:active{background:var(--bd)}
+.ib.on{background:var(--ac);color:var(--acfg)}
+.ib[disabled]{opacity:.3;pointer-events:none}
+label.ib{cursor:pointer}
 input[type=file]{display:none}
-main{max-width:760px;margin:0 auto;padding:16px}
-#doc{line-height:1.6;overflow-wrap:anywhere}
-#doc img{max-width:100%;height:auto}
-#doc table{border-collapse:collapse}
-#doc td,#doc th{border:1px solid var(--bd);padding:4px 8px}
+.sep{width:1px;height:22px;background:var(--bd);margin:0 2px}
+main{max-width:760px;margin:0 auto;padding:20px 18px 110px}
+#doc{font-family:Georgia,"Noto Serif",serif;line-height:1.7;overflow-wrap:anywhere;outline:none;min-height:60vh}
+#doc h1,#doc h2,#doc h3{font-family:system-ui,sans-serif;line-height:1.25;letter-spacing:-.01em}
+#doc img{max-width:100%;height:auto;border-radius:8px}
+#doc a{color:var(--ac)}
+#doc table{border-collapse:collapse;font-family:system-ui,sans-serif;font-size:.92em}
+#doc td,#doc th{border:1px solid var(--bd);padding:6px 10px;text-align:left}
+#doc th{background:var(--surf)}
+#doc pre{white-space:pre-wrap;font:inherit;margin:0}
+#doc pre.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em;line-height:1.55}
 .wrap{overflow-x:auto}
-pre{white-space:pre-wrap;font-family:inherit;margin:0}
-.empty{text-align:center;color:var(--mut);margin-top:25vh;line-height:1.7}
+.empty{text-align:center;color:var(--mut);padding-top:16vh;font-family:system-ui,sans-serif;line-height:1.6}
+.empty .big{width:76px;height:76px;margin:0 auto 18px;display:grid;place-items:center;border-radius:24px;background:var(--surf);border:1px solid var(--bd);color:var(--ac)}
+.empty .big svg{width:36px;height:36px}
+.empty h2{margin:0 0 6px;color:var(--fg);font-size:20px}
+.empty p{margin:0 0 22px;font-size:14px}
+.cta{display:inline-flex;align-items:center;gap:8px;background:var(--ac);color:var(--acfg);padding:13px 22px;border-radius:16px;font-weight:600;font-size:15px;cursor:pointer}
+.fmts{margin-top:18px;font-size:12px;letter-spacing:.04em}
+#edit{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,140%);display:flex;align-items:center;gap:2px;padding:6px;border-radius:22px;background:var(--surf);border:1px solid var(--bd);box-shadow:0 8px 30px rgba(0,0,0,.35);transition:transform .22s ease;z-index:20}
+body.editing #edit{transform:translate(-50%,0)}
+body.editing #doc{caret-color:var(--ac)}
+@media print{
+  :root,:root[data-theme]{--bg:#fff;--surf:#fff;--fg:#000;--mut:#444;--bd:#ccc;--ac:#000}
+  header,#edit,.empty{display:none!important}
+  body{background:#fff!important;color:#000!important}
+  main{max-width:none;padding:0}
+  #doc{font-size:12pt!important;min-height:0}
+  #doc a{color:#000}
+  #doc img,#doc tr{break-inside:avoid}
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-type" viewBox="0 0 24 24"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+<symbol id="i-italic" viewBox="0 0 24 24"><line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/></symbol>
+<symbol id="i-under" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+</defs>
+</svg>
+
 <header>
-<label class="b">Otevřít<input id="f" type="file"></label>
-<span class="t" id="name">Žádný soubor</span>
-<button id="m" aria-label="Menší písmo">A−</button>
-<button id="p" aria-label="Větší písmo">A+</button>
-<button id="th" aria-label="Motiv">◐</button>
+  <label class="ib" aria-label="Otevřít soubor"><svg class="i"><use href="#i-open"/></svg><input id="f" type="file"></label>
+  <div class="title"><b id="name">Čtečka</b><small id="meta">Žádný soubor</small></div>
+  <button class="ib" id="m" aria-label="Zmenšit písmo"><svg class="i"><use href="#i-minus"/></svg></button>
+  <svg class="i" style="color:var(--mut)"><use href="#i-type"/></svg>
+  <button class="ib" id="p" aria-label="Zvětšit písmo"><svg class="i"><use href="#i-plus"/></svg></button>
+  <span class="sep"></span>
+  <button class="ib" id="th" aria-label="Světlý nebo tmavý režim"><svg class="i"><use href="#i-theme"/></svg></button>
+  <button class="ib" id="ed" aria-label="Upravit" disabled><svg class="i"><use href="#i-edit"/></svg></button>
+  <button class="ib" id="pr" aria-label="Tisk" disabled><svg class="i"><use href="#i-print"/></svg></button>
 </header>
-<main><div id="doc"><div class="empty">Klepni na „Otevřít“<br>nebo otevři soubor přímo z telefonu.<br><small>DOCX, TXT, MD, CSV, JSON, HTML, XML, RTF</small></div></div></main>
+
+<main><div id="doc"></div></main>
+
+<div id="edit">
+  <button class="ib" data-c="undo" aria-label="Zpět"><svg class="i"><use href="#i-undo"/></svg></button>
+  <button class="ib" data-c="redo" aria-label="Znovu"><svg class="i"><use href="#i-redo"/></svg></button>
+  <span class="sep"></span>
+  <button class="ib" data-c="bold" aria-label="Tučně"><svg class="i"><use href="#i-bold"/></svg></button>
+  <button class="ib" data-c="italic" aria-label="Kurzíva"><svg class="i"><use href="#i-italic"/></svg></button>
+  <button class="ib" data-c="underline" aria-label="Podtržení"><svg class="i"><use href="#i-under"/></svg></button>
+  <span class="sep"></span>
+  <button class="ib on" id="done" aria-label="Hotovo"><svg class="i"><use href="#i-check"/></svg></button>
+</div>
+
 <script src="mammoth.browser.min.js"></script>
 <script>
-var doc=document.getElementById('doc'),nameEl=document.getElementById('name');
-var size=17;
-try{var s=parseInt(localStorage.getItem('sz'),10);if(s>=11&&s<=32)size=s;}catch(e){}
+var doc=document.getElementById('doc'),nameEl=document.getElementById('name'),metaEl=document.getElementById('meta');
+var edBtn=document.getElementById('ed'),prBtn=document.getElementById('pr');
+var curName='dokument',size=18,editing=false;
+try{var s=parseInt(localStorage.getItem('sz'),10);if(s>=12&&s<=34)size=s;}catch(e){}
 function applySize(){doc.style.fontSize=size+'px';try{localStorage.setItem('sz',size)}catch(e){}}
 applySize();
-document.getElementById('p').onclick=function(){size=Math.min(32,size+1);applySize()};
-document.getElementById('m').onclick=function(){size=Math.max(11,size-1);applySize()};
+
+function emptyState(){
+  doc.innerHTML='<div class="empty"><div class="big"><svg class="i"><use href="#i-file"/></svg></div>'
+  +'<h2>Otevři dokument</h2><p>Vyber soubor, nebo ho otevři přímo<br>ze správce souborů.</p>'
+  +'<label class="cta" for="f"><svg class="i"><use href="#i-open"/></svg>Vybrat soubor</label>'
+  +'<div class="fmts">DOCX · TXT · MD · CSV · JSON · HTML · XML · RTF</div></div>';
+}
+emptyState();
+
+function setEdit(on){
+  editing=on;doc.contentEditable=on?'true':'false';
+  document.body.classList.toggle('editing',on);
+  edBtn.classList.toggle('on',on);
+  if(on)doc.focus();
+}
+function setLoaded(){edBtn.disabled=false;prBtn.disabled=false}
+
+document.getElementById('p').onclick=function(){size=Math.min(34,size+1);applySize()};
+document.getElementById('m').onclick=function(){size=Math.max(12,size-1);applySize()};
 document.getElementById('th').onclick=function(){
-  var r=document.documentElement,dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#141413';
+  var r=document.documentElement,dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#000';
   r.setAttribute('data-theme',dark?'light':'dark');
 };
+edBtn.onclick=function(){setEdit(!editing)};
+document.getElementById('done').onclick=function(){setEdit(false)};
+prBtn.onclick=function(){
+  setEdit(false);
+  if(window.Android&&Android.print)Android.print(curName);else window.print();
+};
+document.querySelectorAll('#edit [data-c]').forEach(function(b){
+  b.addEventListener('pointerdown',function(e){e.preventDefault()});
+  b.addEventListener('click',function(){document.execCommand(b.getAttribute('data-c'))});
+});
+
 function esc(t){return t.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
-function msg(t){doc.innerHTML='<div class="empty">'+t+'</div>'}
+function msg(t){doc.innerHTML='<div class="empty"><p>'+t+'</p></div>'}
 function parseCSV(t,d){
   var rows=[],row=[],cur='',q=false;
   for(var i=0;i<t.length;i++){var c=t[i];
@@ -65,13 +160,17 @@ function rtfToText(t){
   return t.replace(/\\par[d]?/g,'\n').replace(/\\'([0-9a-f]{2})/gi,function(_,h){return String.fromCharCode(parseInt(h,16))})
     .replace(/\\[a-z]+-?\d* ?/gi,'').replace(/[{}]/g,'');
 }
+function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' kB'}
+
 function render(name,buf){
-  nameEl.textContent=name;
+  setEdit(false);curName=name;
   var ext=(name.split('.').pop()||'').toLowerCase();
+  nameEl.textContent=name;
+  metaEl.textContent=ext.toUpperCase()+' · '+fmtSize(buf.byteLength);
   if(ext==='docx'){
     msg('Načítám…');
     mammoth.convertToHtml({arrayBuffer:buf}).then(function(r){
-      doc.innerHTML=r.value||'<div class="empty">Dokument je prázdný.</div>';
+      doc.innerHTML=r.value||'<div class="empty"><p>Dokument je prázdný.</p></div>';setLoaded();
     }).catch(function(){msg('Soubor se nepodařilo otevřít.')});
     return;
   }
@@ -80,9 +179,9 @@ function render(name,buf){
     var d=ext==='tsv'?'\t':(t.split('\n')[0].indexOf(';')>-1?';':',');
     var rows=parseCSV(t,d);
     doc.innerHTML='<div class="wrap"><table>'+rows.map(function(r,i){return '<tr>'+r.map(function(c){return (i?'<td>':'<th>')+esc(c)+(i?'</td>':'</th>')}).join('')+'</tr>'}).join('')+'</table></div>';
-  }else if(ext==='json'){
-    try{t=JSON.stringify(JSON.parse(t),null,2)}catch(x){}
-    doc.innerHTML='<pre>'+esc(t)+'</pre>';
+  }else if(ext==='json'||ext==='xml'){
+    if(ext==='json'){try{t=JSON.stringify(JSON.parse(t),null,2)}catch(x){}}
+    doc.innerHTML='<pre class="mono">'+esc(t)+'</pre>';
   }else if(ext==='rtf'){
     doc.innerHTML='<pre>'+esc(rtfToText(t))+'</pre>';
   }else if(ext==='html'||ext==='htm'){
@@ -91,7 +190,7 @@ function render(name,buf){
     p.querySelectorAll('*').forEach(function(n){Array.from(n.attributes).forEach(function(a){if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value))n.removeAttribute(a.name)})});
     doc.innerHTML=p.body.innerHTML;
   }else doc.innerHTML='<pre>'+esc(t)+'</pre>';
-  window.scrollTo(0,0);
+  setLoaded();window.scrollTo(0,0);
 }
 document.getElementById('f').onchange=function(e){
   var file=e.target.files[0];if(!file)return;
