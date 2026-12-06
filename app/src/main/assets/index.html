@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Čtečka</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#6b6b66;--bar:#fff;--ac:#2f6fed;--bd:#e2e2dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--fg:#e8e8e3;--mut:#9a9a93;--bar:#1f1f1d;--ac:#6b9bff;--bd:#33332f}}
+:root[data-theme="dark"]{--bg:#141413;--fg:#e8e8e3;--mut:#9a9a93;--bar:#1f1f1d;--ac:#6b9bff;--bd:#33332f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--bar);border-bottom:1px solid var(--bd);display:flex;gap:8px;align-items:center;padding:8px 12px;z-index:5}
+header .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--mut)}
+button,label.b{background:none;border:1px solid var(--bd);color:var(--fg);border-radius:8px;padding:8px 12px;font-size:15px}
+label.b{background:var(--ac);color:#fff;border-color:var(--ac)}
+input[type=file]{display:none}
+main{max-width:760px;margin:0 auto;padding:16px}
+#doc{line-height:1.6;overflow-wrap:anywhere}
+#doc img{max-width:100%;height:auto}
+#doc table{border-collapse:collapse}
+#doc td,#doc th{border:1px solid var(--bd);padding:4px 8px}
+.wrap{overflow-x:auto}
+pre{white-space:pre-wrap;font-family:inherit;margin:0}
+.empty{text-align:center;color:var(--mut);margin-top:25vh;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+<label class="b">Otevřít<input id="f" type="file"></label>
+<span class="t" id="name">Žádný soubor</span>
+<button id="m" aria-label="Menší písmo">A−</button>
+<button id="p" aria-label="Větší písmo">A+</button>
+<button id="th" aria-label="Motiv">◐</button>
+</header>
+<main><div id="doc"><div class="empty">Klepni na „Otevřít“<br>nebo otevři soubor přímo z telefonu.<br><small>DOCX, TXT, MD, CSV, JSON, HTML, XML, RTF</small></div></div></main>
+<script src="mammoth.browser.min.js"></script>
+<script>
+var doc=document.getElementById('doc'),nameEl=document.getElementById('name');
+var size=17;
+try{var s=parseInt(localStorage.getItem('sz'),10);if(s>=11&&s<=32)size=s;}catch(e){}
+function applySize(){doc.style.fontSize=size+'px';try{localStorage.setItem('sz',size)}catch(e){}}
+applySize();
+document.getElementById('p').onclick=function(){size=Math.min(32,size+1);applySize()};
+document.getElementById('m').onclick=function(){size=Math.max(11,size-1);applySize()};
+document.getElementById('th').onclick=function(){
+  var r=document.documentElement,dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#141413';
+  r.setAttribute('data-theme',dark?'light':'dark');
+};
+function esc(t){return t.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function msg(t){doc.innerHTML='<div class="empty">'+t+'</div>'}
+function parseCSV(t,d){
+  var rows=[],row=[],cur='',q=false;
+  for(var i=0;i<t.length;i++){var c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===d){row.push(cur);cur=''}
+    else if(c==='\n'){row.push(cur);rows.push(row);row=[];cur=''}
+    else if(c!=='\r')cur+=c;
+  }
+  if(cur||row.length){row.push(cur);rows.push(row)}
+  return rows;
+}
+function rtfToText(t){
+  return t.replace(/\\par[d]?/g,'\n').replace(/\\'([0-9a-f]{2})/gi,function(_,h){return String.fromCharCode(parseInt(h,16))})
+    .replace(/\\[a-z]+-?\d* ?/gi,'').replace(/[{}]/g,'');
+}
+function render(name,buf){
+  nameEl.textContent=name;
+  var ext=(name.split('.').pop()||'').toLowerCase();
+  if(ext==='docx'){
+    msg('Načítám…');
+    mammoth.convertToHtml({arrayBuffer:buf}).then(function(r){
+      doc.innerHTML=r.value||'<div class="empty">Dokument je prázdný.</div>';
+    }).catch(function(){msg('Soubor se nepodařilo otevřít.')});
+    return;
+  }
+  var t=new TextDecoder('utf-8').decode(buf);
+  if(ext==='csv'||ext==='tsv'){
+    var d=ext==='tsv'?'\t':(t.split('\n')[0].indexOf(';')>-1?';':',');
+    var rows=parseCSV(t,d);
+    doc.innerHTML='<div class="wrap"><table>'+rows.map(function(r,i){return '<tr>'+r.map(function(c){return (i?'<td>':'<th>')+esc(c)+(i?'</td>':'</th>')}).join('')+'</tr>'}).join('')+'</table></div>';
+  }else if(ext==='json'){
+    try{t=JSON.stringify(JSON.parse(t),null,2)}catch(x){}
+    doc.innerHTML='<pre>'+esc(t)+'</pre>';
+  }else if(ext==='rtf'){
+    doc.innerHTML='<pre>'+esc(rtfToText(t))+'</pre>';
+  }else if(ext==='html'||ext==='htm'){
+    var p=new DOMParser().parseFromString(t,'text/html');
+    p.querySelectorAll('script,style,iframe,object,embed,link').forEach(function(n){n.remove()});
+    p.querySelectorAll('*').forEach(function(n){Array.from(n.attributes).forEach(function(a){if(/^on/i.test(a.name)||/^\s*javascript:/i.test(a.value))n.removeAttribute(a.name)})});
+    doc.innerHTML=p.body.innerHTML;
+  }else doc.innerHTML='<pre>'+esc(t)+'</pre>';
+  window.scrollTo(0,0);
+}
+document.getElementById('f').onchange=function(e){
+  var file=e.target.files[0];if(!file)return;
+  var fr=new FileReader();
+  fr.onload=function(){render(file.name,fr.result)};
+  fr.onerror=function(){msg('Chyba čtení souboru.')};
+  fr.readAsArrayBuffer(file);
+  e.target.value='';
+};
+window.openFromNative=function(name,b64){
+  var bin=atob(b64),u=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  render(name,u.buffer);
+};
+window.openFailed=function(){msg('Soubor se nepodařilo načíst.')};
+</script>
+</body>
+</html>
