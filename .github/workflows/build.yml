@@ -16,6 +16,8 @@ jobs:
           gradle-version: 8.7
       - name: Download mammoth (DOCX parser)
         run: curl -fL -o app/src/main/assets/mammoth.browser.min.js https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js
+      - name: Download JSZip (PPTX parser)
+        run: curl -fL -o app/src/main/assets/jszip.min.js https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js
       - name: Build
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4

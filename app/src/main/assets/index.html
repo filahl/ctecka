@@ -44,7 +44,14 @@ main{max-width:760px;margin:0 auto;padding:20px 18px 110px}
 #edit{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,140%);display:flex;align-items:center;gap:2px;padding:6px;border-radius:22px;background:var(--surf);border:1px solid var(--bd);box-shadow:0 8px 30px rgba(0,0,0,.35);transition:transform .22s ease;z-index:20}
 body.editing #edit{transform:translate(-50%,0)}
 body.editing #doc{caret-color:var(--ac)}
+.slide{border:1px solid var(--bd);background:var(--surf);border-radius:14px;padding:16px 18px;margin:0 0 16px;font-family:system-ui,sans-serif;line-height:1.5}
+.slide>small{display:block;color:var(--mut);font-size:.7em;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.slide h2{margin:0 0 .5em;font-size:1.25em}
+.slide p{margin:.3em 0}
+.slide ul{margin:.3em 0;padding-left:1.2em}
+.slide .nt{margin-top:10px;padding-top:8px;border-top:1px dashed var(--bd);color:var(--mut);font-size:.88em}
 @media print{
+  .slide{break-inside:avoid;border-color:#ccc}
   :root,:root[data-theme]{--bg:#fff;--surf:#fff;--fg:#000;--mut:#444;--bd:#ccc;--ac:#000}
   header,#edit,.empty{display:none!important}
   body{background:#fff!important;color:#000!important}
@@ -101,6 +108,7 @@ body.editing #doc{caret-color:var(--ac)}
 </div>
 
 <script src="mammoth.browser.min.js"></script>
+<script src="jszip.min.js"></script>
 <script>
 var doc=document.getElementById('doc'),nameEl=document.getElementById('name'),metaEl=document.getElementById('meta');
 var edBtn=document.getElementById('ed'),prBtn=document.getElementById('pr');
@@ -113,7 +121,7 @@ function emptyState(){
   doc.innerHTML='<div class="empty"><div class="big"><svg class="i"><use href="#i-file"/></svg></div>'
   +'<h2>Otevři dokument</h2><p>Vyber soubor, nebo ho otevři přímo<br>ze správce souborů.</p>'
   +'<label class="cta" for="f"><svg class="i"><use href="#i-open"/></svg>Vybrat soubor</label>'
-  +'<div class="fmts">DOCX · TXT · MD · CSV · JSON · HTML · XML · RTF</div></div>';
+  +'<div class="fmts">DOCX · PPTX · TXT · MD · CSV · JSON · HTML · XML · RTF</div></div>';
 }
 emptyState();
 
@@ -161,6 +169,117 @@ function rtfToText(t){
   return t.replace(/\\par[d]?/g,'\n').replace(/\\'([0-9a-f]{2})/gi,function(_,h){return String.fromCharCode(parseInt(h,16))})
     .replace(/\\[a-z]+-?\d* ?/gi,'').replace(/[{}]/g,'');
 }
+function xdoc(t){return new DOMParser().parseFromString(t,'application/xml')}
+function pptxToHtml(buf){
+  return JSZip.loadAsync(buf).then(function(zip){
+    function txt(p){var f=zip.file(p);return f?f.async('string'):Promise.resolve(null)}
+    function relMap(t){var m={};if(t)Array.from(xdoc(t).getElementsByTagName('Relationship')).forEach(function(r){m[r.getAttribute('Id')]=r.getAttribute('Target')});return m}
+    function norm(base,t){
+      if(t.charAt(0)==='/')return t.slice(1);
+      var parts=base.split('/');parts.pop();
+      t.split('/').forEach(function(x){if(x==='..')parts.pop();else if(x&&x!=='.')parts.push(x)});
+      return parts.join('/');
+    }
+    function paras(node){
+      var out=[];
+      Array.from(node.getElementsByTagName('a:p')).forEach(function(p){
+        var t='';
+        (function w(n){Array.from(n.childNodes).forEach(function(c){
+          if(c.nodeName==='a:t')t+=c.textContent;
+          else if(c.nodeName==='a:br')t+='\n';
+          else if(c.nodeName==='a:fld'||c.nodeName==='a:r'||c.nodeName==='a:p')w(c);
+        })})(p);
+        if(!t.trim())return;
+        var pr=p.getElementsByTagName('a:pPr')[0];
+        out.push({t:t,lvl:pr?parseInt(pr.getAttribute('lvl')||'0',10):0,
+          bu:!!(pr&&(pr.getElementsByTagName('a:buChar').length||pr.getElementsByTagName('a:buAutoNum').length)),
+          nobu:!!(pr&&pr.getElementsByTagName('a:buNone').length)});
+      });
+      return out;
+    }
+    function list(ps,bodyDefault){
+      var h='',open=false;
+      ps.forEach(function(p){
+        var li=!p.nobu&&(p.bu||p.lvl>0||bodyDefault);
+        if(li&&!open){h+='<ul>';open=true}
+        if(!li&&open){h+='</ul>';open=false}
+        var t=esc(p.t).replace(/\n/g,'<br>');
+        h+=li?'<li'+(p.lvl>0?' style="margin-left:'+(p.lvl*1.2)+'em"':'')+'>'+t+'</li>':'<p>'+t+'</p>';
+      });
+      return h+(open?'</ul>':'');
+    }
+    function table(gf){
+      var h='<div class="wrap"><table>';
+      Array.from(gf.getElementsByTagName('a:tr')).forEach(function(tr,i){
+        h+='<tr>'+Array.from(tr.getElementsByTagName('a:tc')).map(function(tc){
+          var c=paras(tc).map(function(p){return esc(p.t)}).join('<br>');
+          return (i?'<td>':'<th>')+c+(i?'</td>':'</th>');
+        }).join('')+'</tr>';
+      });
+      return h+'</table></div>';
+    }
+    var MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',bmp:'image/bmp'};
+    function slide(path,idx){
+      var rp=path.replace(/([^\/]+)$/,'_rels/$1.rels');
+      return Promise.all([txt(path),txt(rp)]).then(function(a){
+        if(!a[0])return '';
+        var rels=relMap(a[1]),x=xdoc(a[0]),title='',body='',imgs=[],notePath=null;
+        Object.keys(rels).forEach(function(k){if(/notesSlide/.test(rels[k]))notePath=norm(path,rels[k])});
+        function walk(n){Array.from(n.childNodes).forEach(function(c){
+          if(c.nodeName==='p:sp'){
+            var ph=c.getElementsByTagName('p:ph')[0],ty=ph?(ph.getAttribute('type')||'body'):'';
+            if(/^(sldNum|dt|ftr|hdr)$/.test(ty))return;
+            var ps=paras(c);if(!ps.length)return;
+            if(/^(title|ctrTitle)$/.test(ty)&&!title)title=ps.map(function(p){return esc(p.t)}).join(' ');
+            else body+=list(ps,ty==='body');
+          }else if(c.nodeName==='p:graphicFrame'){
+            if(c.getElementsByTagName('a:tbl').length)body+=table(c);
+            else{var ps=paras(c);if(ps.length)body+=list(ps,false)}
+          }else if(c.nodeName==='p:pic'){
+            var b=c.getElementsByTagName('a:blip')[0],id=b&&b.getAttribute('r:embed');
+            if(id&&rels[id]){body+='<!--IMG'+imgs.length+'-->';imgs.push(norm(path,rels[id]))}
+          }else if(c.nodeName==='p:grpSp')walk(c);
+        })}
+        var tree=x.getElementsByTagName('p:spTree')[0];if(tree)walk(tree);
+        return Promise.all(imgs.map(function(ip){
+          var f=zip.file(ip),ext=ip.split('.').pop().toLowerCase();
+          if(!f||!MIME[ext])return '';
+          return f.async('base64').then(function(b){return '<img src="data:'+MIME[ext]+';base64,'+b+'">'});
+        })).then(function(tags){
+          tags.forEach(function(t,i){body=body.replace('<!--IMG'+i+'-->',t)});
+          body=body.replace(/<!--IMG\d+-->/g,'');
+          return notePath?txt(notePath):null;
+        }).then(function(nx){
+          var note='';
+          if(nx){
+            var nd=xdoc(nx),np=[];
+            Array.from(nd.getElementsByTagName('p:sp')).forEach(function(sp){
+              var ph=sp.getElementsByTagName('p:ph')[0];
+              if(ph&&ph.getAttribute('type')==='body')np=np.concat(paras(sp));
+            });
+            if(np.length)note='<div class="nt"><b>Poznámky:</b> '+np.map(function(p){return esc(p.t)}).join('<br>')+'</div>';
+          }
+          return '<section class="slide"><small>Slide '+(idx+1)+'</small>'+(title?'<h2>'+title+'</h2>':'')+body+note+'</section>';
+        });
+      });
+    }
+    return Promise.all([txt('ppt/presentation.xml'),txt('ppt/_rels/presentation.xml.rels')]).then(function(a){
+      var paths=[];
+      if(a[0]&&a[1]){
+        var rels=relMap(a[1]);
+        Array.from(xdoc(a[0]).getElementsByTagName('p:sldId')).forEach(function(n){
+          var t=rels[n.getAttribute('r:id')];if(t)paths.push(norm('ppt/presentation.xml',t));
+        });
+      }
+      if(!paths.length){
+        paths=Object.keys(zip.files).filter(function(k){return /^ppt\/slides\/slide\d+\.xml$/.test(k)})
+          .sort(function(p,q){return parseInt(p.match(/(\d+)\.xml/)[1],10)-parseInt(q.match(/(\d+)\.xml/)[1],10)});
+      }
+      if(!paths.length)throw new Error('no slides');
+      return Promise.all(paths.map(slide)).then(function(h){return h.join('')});
+    });
+  });
+}
 function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' kB'}
 
 function render(name,buf){
@@ -172,6 +291,13 @@ function render(name,buf){
     msg('Načítám…');
     mammoth.convertToHtml({arrayBuffer:buf}).then(function(r){
       doc.innerHTML=r.value||'<div class="empty"><p>Dokument je prázdný.</p></div>';setLoaded();
+    }).catch(function(){msg('Soubor se nepodařilo otevřít.')});
+    return;
+  }
+  if(ext==='pptx'){
+    msg('Načítám…');
+    pptxToHtml(buf).then(function(h){
+      doc.innerHTML=h||'<div class="empty"><p>Prezentace je prázdná.</p></div>';setLoaded();window.scrollTo(0,0);
     }).catch(function(){msg('Soubor se nepodařilo otevřít.')});
     return;
   }
